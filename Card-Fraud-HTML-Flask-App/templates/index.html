@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CardGuard | Card Fraud Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="topbar">
+    <a class="brand" href="/"><span class="brand-icon">C</span> CardGuard</a>
+    <span class="top-tag">ACADEMIC DEMO</span>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow">AI-POWERED TRANSACTION ANALYSIS</div>
+      <h1>Card Fraud <span>Detection</span></h1>
+      <p>Submit an anonymised transaction record and let the trained neural network estimate its fraud probability.</p>
+      <div class="hero-pills"><span>● Local CPU inference</span><span>● PyTorch model</span><span>● Private demo</span></div>
+    </section>
+
+    <div class="disclaimer">
+      <strong>Academic prototype only.</strong> This tool is for educational demonstration, not a banking service. It does not connect to payment networks and must not be used to make real financial decisions.
+    </div>
+
+    {% if not model_ready %}
+    <div class="alert warning"><strong>Model not loaded.</strong> {{ error if error else "Copy the exported model files into the artifacts folder, then restart the app." }}</div>
+    {% endif %}
+
+    <section class="workspace">
+      <div class="section-heading">
+        <div><div class="eyebrow">TRANSACTION DETAILS</div><h2>Analyse a transaction</h2></div>
+        <span class="step">01 / INPUT</span>
+      </div>
+      <p class="helper">The model requires Time, Amount and the 28 anonymised PCA features (V1–V28). Paste them as one JSON object below.</p>
+
+      <div class="input-toolbar">
+        <label for="transaction_json">Transaction JSON</label>
+        <button class="text-button" type="button" id="exampleBtn">Load example format</button>
+      </div>
+      <form method="post" id="predictionForm">
+        <textarea id="transaction_json" name="transaction_json" spellcheck="false" placeholder='{"Time": 1200, "Amount": 25.50, "V1": 0.1, ...}' required>{{ request.form.get('transaction_json', '') }}</textarea>
+        <div class="input-hint"><span>Required fields: 30 numeric values</span><span id="charCount">0 characters</span></div>
+        <div class="actions">
+          <button class="primary-button" type="submit" {% if not model_ready %}disabled{% endif %}>
+            Analyse transaction <span>→</span>
+          </button>
+          <button class="secondary-button" type="button" id="clearBtn">Clear input</button>
+        </div>
+      </form>
+
+      {% if error and model_ready %}
+      <div class="alert error"><strong>Input needs attention</strong><br>{{ error }}</div>
+      {% endif %}
+
+      {% if result %}
+      <section class="result-card {% if result.is_fraud %}fraud{% else %}legitimate{% endif %}" aria-live="polite">
+        <div class="result-top">
+          <div><div class="eyebrow">MODEL ASSESSMENT</div><h2>{{ result.label }}</h2></div>
+          <div class="result-symbol">{% if result.is_fraud %}!{% else %}✓{% endif %}</div>
+        </div>
+        <div class="probability-row">
+          <div><span class="metric-label">Fraud probability</span><div class="probability">{{ "%.2f"|format(result.probability * 100) }}<small>%</small></div></div>
+          <div class="threshold"><span class="metric-label">Decision threshold</span><strong>{{ "%.4f"|format(result.threshold) }}</strong></div>
+        </div>
+        <div class="meter"><div class="meter-fill" style="width: {{ [result.probability * 100, 100]|min }}%"></div></div>
+        <div class="result-meta">
+          <div><span class="metric-label">CPU inference</span><strong>{{ "%.3f"|format(result.latency_ms) }} ms</strong></div>
+          <div><span class="metric-label">Model</span><strong>{{ result.model_name.replace('_', ' ') }}</strong></div>
+        </div>
+        <p class="result-note">This probability is a model estimate based on anonymised features. It is not proof that a transaction is fraudulent or legitimate.</p>
+      </section>
+      {% endif %}
+    </section>
+
+    <section class="info-grid">
+      <article class="info-card"><div class="info-icon">01</div><h3>Input validation</h3><p>Checks that all required transaction values are present and numeric before inference.</p></article>
+      <article class="info-card"><div class="info-icon">02</div><h3>Feature processing</h3><p>Applies the same log-amount, cyclic-time and training-fitted scaling steps used in the notebook.</p></article>
+      <article class="info-card"><div class="info-icon">03</div><h3>Prediction</h3><p>Runs the selected PyTorch neural network locally and returns a fraud probability.</p></article>
+    </section>
+
+    <footer>CardGuard · Deep Learning Card Fraud Detection Project · Flask + PyTorch</footer>
+  </main>
+  <script>
+    const textarea = document.getElementById("transaction_json");
+    const count = document.getElementById("charCount");
+    const example = {"Time":1200,"Amount":25.5};
+    for (let i=1;i<=28;i++) example["V"+i]=0.0;
+    function updateCount(){count.textContent=(textarea.value.length)+" characters";}
+    textarea.addEventListener("input",updateCount); updateCount();
+    document.getElementById("exampleBtn").addEventListener("click",()=>{
+      textarea.value=JSON.stringify(example,null,2); updateCount(); textarea.focus();
+    });
+    document.getElementById("clearBtn").addEventListener("click",()=>{
+      textarea.value=""; updateCount(); textarea.focus();
+    });
+  </script>
+</body>
+</html>

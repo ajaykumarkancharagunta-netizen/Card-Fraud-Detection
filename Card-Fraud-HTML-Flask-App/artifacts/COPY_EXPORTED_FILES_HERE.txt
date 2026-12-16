@@ -1,0 +1,1 @@
+Copy scaler.joblib, model_config.json, baseline_neural_network.pt and main_deep_neural_network.pt from the Colab notebook's artifacts folder here.
